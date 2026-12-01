@@ -133,6 +133,7 @@ dynamic_theme <- reactable::reactableTheme(
 )
 ```
 
+{{< include _hit_quality_indicator.qmd >}}
 {{< include _bold_data.qmd >}}
 {{< include _blast_data.qmd >}}
 {{< include _distance_data.qmd >}}
@@ -155,25 +156,47 @@ dynamic_theme <- reactable::reactableTheme(
 
 {{< include _distance_ui.qmd >}}
 
-```{r extra_reports_load}
+```{r load_extra_reports}
 #| echo: false
 extra_reports_list <- list()
-if (!is.null(params$extra_reports_path) && nzchar(params$extra_reports_path) && file.exists(params$extra_reports_path)) {
-    extra_reports_list <- readRDS(params$extra_reports_path)
+if (exists("params") && !is.null(params$extra_reports_path) &&
+    length(params$extra_reports_path) == 1L && nzchar(params$extra_reports_path) &&
+    file.exists(params$extra_reports_path)) {
+  loaded_extra <- readRDS(params$extra_reports_path)
+  if (!is.null(loaded_extra)) {
+    extra_reports_list <- if (is.list(loaded_extra)) loaded_extra else list(loaded_extra)
+  }
 }
 ```
 
-```{r}
-#| echo: false
+```{r render_extra_reports}
 #| results: asis
-if (length(extra_reports_list) > 0) {
-    for (idx in seq_along(extra_reports_list)) {
-        rep_obj <- extra_reports_list[[idx]]
-        cat(sprintf("\n## %s\n\n", rep_obj@title))
-        widget <- rep_obj@render_fn(rep_obj@data, dynamic_theme)
-        print(htmltools::tagList(widget))
-        cat("\n")
+if (exists("extra_reports_list") && length(extra_reports_list) > 0L) {
+  out_chunks <- lapply(extra_reports_list, function(rep_obj) {
+    tab_header <- sprintf("\n## %s\n\n", htmltools::htmlEscape(rep_obj@title))
+
+    if (length(rep_obj@template) > 0L) {
+      child_env <- new.env(parent = environment())
+      child_env$extra_input <- rep_obj@input
+      child_env$local_blast_input <- rep_obj@input
+
+      rendered_parts <- vapply(rep_obj@template, function(qmd_path) {
+        knitr::knit_child(qmd_path, envir = child_env, quiet = TRUE)
+      }, character(1))
+
+      paste0(tab_header, paste(rendered_parts, collapse = "\n\n"), "\n")
+    } else if (!is.null(rep_obj@data) && is.function(rep_obj@render_fn)) {
+      ui_obj <- rep_obj@render_fn(
+        rep_obj@data,
+        if (exists("dynamic_theme")) dynamic_theme else NULL
+      )
+      paste0(tab_header, as.character(htmltools::as.tags(ui_obj)), "\n")
+    } else {
+      paste0(tab_header, "_No renderer or template defined for this report._\n")
     }
+  })
+
+  cat(paste(out_chunks, collapse = "\n"))
 }
 ```
 

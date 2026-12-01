@@ -1,5 +1,4 @@
 
-{{< include _hit_quality_indicator.qmd >}}
 
 ```{r}
 #| echo: false
@@ -8,6 +7,12 @@ library(jsonlite)
 library(tidyverse)
 library(reactable)
 library(htmltools)
+
+bold_paths_norm <- if (exists("bold_files") && length(bold_files) > 0L) {
+  normalizePath(bold_files, mustWork = FALSE)
+} else {
+  character(0)
+}
 
 # 1. Function to parse a BOLD JSONL file into a flat dataframe
 parse_bold_file <- function(file_path) {
@@ -74,44 +79,75 @@ parse_bold_file <- function(file_path) {
     })
 }
 
-# 2. Load and combine data from all input files
-bold_hits <- map_dfr(bold_files, function(f) {
-    if (file.exists(f)) {
-        parse_bold_file(f) %>% mutate(source_file = basename(f))
-    } else {
-        warning(paste("File not found:", f))
-        tibble()
-    }
-})
+if (length(bold_paths_norm) > 0L && any(file.exists(bold_paths_norm))) {
+    existing_bold <- bold_paths_norm[file.exists(bold_paths_norm)]
+    bold_hits <- map_dfr(existing_bold, function(f) {
+        if (file.exists(f)) {
+            parse_bold_file(f) %>% mutate(source_file = basename(f))
+        } else {
+            warning(paste("File not found:", f))
+            tibble()
+        }
+    })
 
-if (nrow(bold_hits) == 0) {
-    stop("No valid BOLD results found in the provided JSONL files.")
+    if (nrow(bold_hits) > 0L) {
+        bold_hits <- dplyr::bind_cols(
+            bold_hits,
+            evaluate_hit_quality_df(bold_hits$pident, bold_hits$qcovhsp)
+        )
+
+        # 3. Create Main Summary Table (Level 1) - Top Hit per Query
+        summary_bold_df <- bold_hits %>%
+            group_by(query_id) %>%
+            arrange(evalue, desc(bitscore)) %>%
+            slice(1) %>%
+            ungroup() %>%
+            arrange(query_id) %>%
+            select(query_id, top_id, hit_id, pident, qcovhsp, evalue, bitscore, qc_symbol, qc_sym_class, qc_row_class, qc_reason)
+    } else {
+        bold_hits <- tibble(
+            query_id = character(0), hit_id = character(0), bitscore = numeric(0),
+            evalue = numeric(0), pident = numeric(0), qcovhsp = numeric(0),
+            overlap = integer(0), mismatch = integer(0), gaps = integer(0),
+            top_id = character(0), taxonomy = character(0), source_file = character(0),
+            qc_symbol = character(0), qc_sym_class = character(0),
+            qc_row_class = character(0), qc_reason = character(0)
+        )
+        summary_bold_df <- tibble(
+            query_id = character(0), top_id = character(0), hit_id = character(0),
+            pident = numeric(0), qcovhsp = numeric(0), evalue = numeric(0),
+            bitscore = numeric(0), qc_symbol = character(0), qc_sym_class = character(0),
+            qc_row_class = character(0), qc_reason = character(0)
+        )
+    }
+} else {
+    bold_hits <- tibble(
+        query_id = character(0), hit_id = character(0), bitscore = numeric(0),
+        evalue = numeric(0), pident = numeric(0), qcovhsp = numeric(0),
+        overlap = integer(0), mismatch = integer(0), gaps = integer(0),
+        top_id = character(0), taxonomy = character(0), source_file = character(0),
+        qc_symbol = character(0), qc_sym_class = character(0),
+        qc_row_class = character(0), qc_reason = character(0)
+    )
+    summary_bold_df <- tibble(
+        query_id = character(0), top_id = character(0), hit_id = character(0),
+        pident = numeric(0), qcovhsp = numeric(0), evalue = numeric(0),
+        bitscore = numeric(0), qc_symbol = character(0), qc_sym_class = character(0),
+        qc_row_class = character(0), qc_reason = character(0)
+    )
 }
 
-bold_hits <- dplyr::bind_cols(
-    bold_hits,
-    evaluate_hit_quality_df(bold_hits$pident, bold_hits$qcovhsp)
-)
-
-# 3. Create Main Summary Table (Level 1) - Top Hit per Query
-summary_bold_df <- bold_hits %>%
-    group_by(query_id) %>%
-    arrange(evalue, desc(bitscore)) %>%
-    slice(1) %>%
-    ungroup() %>%
-    arrange(query_id) %>%
-    select(query_id, top_id, hit_id, pident, qcovhsp, evalue, bitscore, qc_symbol, qc_sym_class, qc_row_class, qc_reason)
-
-
 # Dynamic theme connecting reactable to our custom CSS variables
-dynamic_theme <- reactableTheme(
-    color = "var(--tbl-text)",
-    backgroundColor = "var(--tbl-bg)",
-    borderColor = "var(--tbl-border)",
-    stripedColor = "var(--tbl-stripe)",
-    highlightColor = "var(--tbl-highlight)",
-    cellPadding = "8px 12px"
-)
+if (!exists("dynamic_theme")) {
+    dynamic_theme <- reactableTheme(
+        color = "var(--tbl-text)",
+        backgroundColor = "var(--tbl-bg)",
+        borderColor = "var(--tbl-border)",
+        stripedColor = "var(--tbl-stripe)",
+        highlightColor = "var(--tbl-highlight)",
+        cellPadding = "8px 12px"
+    )
+}
 
 # Helper function to generate BOLD URL links
 generate_bold_link <- function(value) {
