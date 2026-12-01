@@ -7,8 +7,9 @@
 render_report(
   input,
   output_file,
-  report_type = c("ncbi", "bold", "distance"),
-  description
+  report_type = c("ncbi", "bold", "distance", "local_blast"),
+  description,
+  standalone = TRUE
 )
 }
 \arguments{
@@ -18,10 +19,14 @@ render_report(
 \item{output_file}{Character. Path where the final HTML report should be saved.}
 
 \item{report_type}{Character. Type of report to render: \code{"ncbi"} (\code{ncbi_blast_report.qmd}),
-\code{"bold"} (\code{bold_barcodeid_report.qmd}), or \code{"distance"} (\code{genetic_distance_report.qmd}).}
+\code{"bold"} (\code{bold_barcodeid_report.qmd}), \code{"distance"}, or \code{"local_blast"} (\code{genetic_distance_report.qmd}).}
 
 \item{description}{Character. Title or run description passed to the Quarto template.
 Defaults to \code{as.character(Sys.Date())} when omitted.}
+
+\item{standalone}{Logical. If \code{TRUE} (default), embeds external resources into a
+self-contained HTML file for easy sharing. Set to \code{FALSE} for faster local
+rendering with external supporting files placed alongside \code{output_file}.}
 }
 \value{
 Invisibly returns the normalized path to the generated HTML file.
@@ -31,6 +36,7 @@ Generate an Interactive HTML Report Using Quarto
 }
 \seealso{
 Other report:
+\code{\link[=extra_report_spec]{extra_report_spec()}},
 \code{\link[=render_report_barcode]{render_report_barcode()}}
 }
 \concept{report}

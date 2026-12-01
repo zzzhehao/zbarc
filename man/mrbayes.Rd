@@ -2,43 +2,80 @@
 % Please edit documentation in R/mrbayes_helper.R
 \name{mrbayes}
 \alias{mrbayes}
+\alias{mrbayes_cmd}
 \alias{mrbayes_mcmc_cmd}
 \alias{mrbayes_partition_cmd}
 \alias{mrbayes_lset_cmd}
 \alias{mrbayes_prset_cmd}
 \alias{mrbayes_sum_cmd}
 \alias{mrbayes_block}
-\alias{mrbayes-args}
 \title{Helper Functions to Generate MrBayes Blocks in NEXUS Files}
 \usage{
-mrbayes_mcmc_cmd(gen = 1e+07, nchains = 4, nruns = 4, stopval = 0.01, ...)
+mrbayes_cmd(cmd, ..., applyto = NULL, .defaults = NULL, .allow_empty = TRUE)
 
-mrbayes_partition_cmd(loci_length, loci_name, protein_coding_loci)
+mrbayes_mcmc_cmd(
+  ngen = 1e+07,
+  nchains = 4,
+  nruns = 4,
+  relburnin = "yes",
+  burninfrac = 0.25,
+  samplefreq = 1000,
+  printfreq = 5000,
+  diagnfreq = 10000,
+  checkfreq = 10000,
+  starttree = "random",
+  stoprule = "yes",
+  stopval = 0.01,
+  ...
+)
+
+mrbayes_partition_cmd(loci_length, loci_name, protein_coding_loci = NULL)
 
 mrbayes_lset_cmd(nst, rates, ..., applyto = NULL)
 
 mrbayes_prset_cmd(..., applyto = NULL)
 
-mrbayes_sum_cmd(..., cmd)
+mrbayes_sum_cmd(..., cmd = NULL)
 
 mrbayes_block(...)
 }
 \arguments{
-\item{gen}{Numeric or integer. Number of MCMC generations (\code{ngen}). Default is \code{10000000}.}
+\item{cmd}{Character. Either \code{"sump"} or \code{"sumt"} when \code{...} arguments are supplied.}
+
+\item{...}{Named parameters to format as \code{key=value} pairs, or unnamed character strings
+for positional arguments (e.g., \code{mrbayes_cmd("outgroup", "Taxon_A")}).}
+
+\item{applyto}{Numeric vector or \code{NULL}. Partition indices to apply \code{lset} settings to.
+Default is \code{NULL} (applies to the whole alignment).}
+
+\item{.defaults}{Named list or \code{NULL}. Default parameters to be overridden by \code{...}.}
+
+\item{.allow_empty}{Logical. If \code{FALSE} and no parameters/defaults exist, returns \code{""} instead of
+\code{"cmd;"}. Default is \code{TRUE}.}
+
+\item{ngen}{Numeric or integer. Number of MCMC generations (\code{ngen}). Default is \code{10000000}.}
 
 \item{nchains}{Integer. Number of MCMC chains. Default is \code{4}.}
 
 \item{nruns}{Integer. Number of parallel runs. Default is \code{4}.}
 
-\item{stopval}{Numeric. Convergence threshold (\code{stopval}) when \code{stoprule = "yes"}. Default is \code{0.01}.}
+\item{relburnin}{Character. Whether to use relative burn-in (\code{"yes"} or \code{"no"}). Default is \code{"yes"}.}
 
-\item{...}{Additional arguments. Must be a named list. \describe{
-\item{\code{\link[=mrbayes_mcmc_cmd]{mrbayes_mcmc_cmd()}}}{Further parameters to include in the \code{mcmc} command.}
-\item{\code{\link[=mrbayes_lset_cmd]{mrbayes_lset_cmd()}}}{Further parameters to include in the \code{lset} command.}
-\item{\code{\link[=mrbayes_prset_cmd]{mrbayes_prset_cmd()}}}{Further parameters to include in the \code{prset} command.}
-\item{\code{\link[=mrbayes_sum_cmd]{mrbayes_sum_cmd()}}}{Further parameters to include in \code{sumt} or \code{sump}; \code{cmd} must also be provided to specify \code{"sumt"} or \code{"sump"}.}
-\item{\code{\link[=mrbayes_block]{mrbayes_block()}}}{Commands to include inside the \code{MrBayes} block.}
-}}
+\item{burninfrac}{Numeric. Proportion of Burn-in.}
+
+\item{samplefreq}{Integer. Sampling frequency. Default is \code{1000}.}
+
+\item{printfreq}{Integer. Print frequency. Default is \code{5000}.}
+
+\item{diagnfreq}{Integer. Diagnostics frequency. Default is \code{10000}.}
+
+\item{checkfreq}{Integer. Checkpoint frequency. Default is \code{10000}.}
+
+\item{starttree}{Character. Starting tree type. Default is \code{"random"}.}
+
+\item{stoprule}{Character. Whether to use convergence stop rule (\code{"yes"} or \code{"no"}). Default is \code{"yes"}.}
+
+\item{stopval}{Numeric. Convergence threshold (\code{stopval}) when \code{stoprule = "yes"}. Default is \code{0.01}.}
 
 \item{loci_length}{Numeric vector. Length of each locus.}
 
@@ -50,20 +87,17 @@ codon position (\verb{_pos1}, \verb{_pos2}, \verb{_pos3}).}
 \item{nst}{Numeric or integer. Value passed to \verb{lset nst}.}
 
 \item{rates}{Character. Value passed to \verb{lset rates}.}
-
-\item{applyto}{Numeric vector or \code{NULL}. Partition indices to apply \code{lset} settings to.
-Default is \code{NULL} (applies to the whole alignment).}
-
-\item{cmd}{Character. Either \code{"sump"} or \code{"sumt"} when \code{...} arguments are supplied.}
 }
 \value{
 A character string containing formatted MrBayes command(s).
 }
 \description{
 Generates MrBayes command strings for inclusion in a NEXUS \code{MrBayes} block.
-\code{mrbayes_mcmc_cmd()}, \code{mrbayes_partition_cmd()}, \code{mrbayes_lset_cmd()}, \code{mrbayes_prset_cmd()},
-and \code{mrbayes_sum_cmd()} construct individual commands, while \code{mrbayes_block()} wraps them in a
-\verb{BEGIN MrBayes; ... END;} block. See also \code{\link[=prepare_mrbayes_nexus]{prepare_mrbayes_nexus()}} for an end-to-end wrapper.
+\code{mrbayes_cmd()} is the core generalized command constructor. \code{mrbayes_mcmc_cmd()},
+\code{mrbayes_partition_cmd()}, \code{mrbayes_lset_cmd()}, \code{mrbayes_prset_cmd()}, and
+\code{mrbayes_sum_cmd()} are specialized wrappers around \code{mrbayes_cmd()}, while \code{mrbayes_block()}
+wraps commands in a \verb{BEGIN MrBayes; ... END;} block. See also \code{\link[=prepare_mrbayes_nexus]{prepare_mrbayes_nexus()}}
+for an end-to-end wrapper.
 }
 \seealso{
 \code{\link[=prepare_mrbayes_nexus]{prepare_mrbayes_nexus()}}

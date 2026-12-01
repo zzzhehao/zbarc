@@ -1,0 +1,129 @@
+```{r local_blast_data_setup}
+#| echo: false
+#| output: false
+library(tidyverse)
+library(reactable)
+library(htmltools)
+
+.src_input <- if (exists("local_blast_input")) {
+  local_blast_input
+} else if (exists("params") && !is.null(params$input)) {
+  params$input
+} else {
+  stop("No local BLAST input found (`local_blast_input` or `params$input`).")
+}
+
+.raw_val <- if (is.character(.src_input) && length(.src_input) >= 1L && file.exists(.src_input[1])) {
+  readRDS(.src_input[1])
+} else {
+  .src_input
+}
+
+if (!inherits(.raw_val, "zbarc_local_blast_run")) {
+  stop("Expected a `zbarc_local_blast_run` object or path to its `.rds` bundle.")
+}
+
+local_blast_hits <- .raw_val$hits
+local_blast_params <- .raw_val$run_params
+local_blast_db_info <- .raw_val$db_info
+local_blast_lib <- .raw_val$library
+
+.extract_lowest_tax_rank <- function(tax_vec, fallback_vec = NULL) {
+  vapply(seq_along(tax_vec), function(i) {
+    raw_s <- tax_vec[i]
+    if (!is.na(raw_s) && nzchar(trimws(raw_s))) {
+      parts <- unlist(strsplit(as.character(raw_s), "[;|]"))
+      parts <- trimws(parts)
+      parts <- parts[!is.na(parts) & nzchar(parts) & toupper(parts) != "NA"]
+      if (length(parts) > 0L) return(parts[length(parts)])
+    }
+    if (!is.null(fallback_vec) && !is.na(fallback_vec[i]) && nzchar(trimws(fallback_vec[i]))) {
+      return(as.character(fallback_vec[i]))
+    }
+    "—"
+  }, character(1))
+}
+
+.coalesce_organism_with_rank <- function(org_vec, tax_vec) {
+  lowest_from_tax <- .extract_lowest_tax_rank(tax_vec, fallback_vec = NULL)
+  vapply(seq_along(org_vec), function(i) {
+    org_val <- org_vec[i]
+    has_org <- !is.na(org_val) &&
+      nzchar(trimws(as.character(org_val))) &&
+      !tolower(trimws(as.character(org_val))) %in% c("unidentified", "na", "none", "unknown")
+    if (has_org) return(as.character(org_val))
+    if (!is.na(lowest_from_tax[i]) && nzchar(lowest_from_tax[i]) && lowest_from_tax[i] != "—") {
+      return(lowest_from_tax[i])
+    }
+    if (!is.na(org_val) && nzchar(trimws(as.character(org_val)))) {
+      return(as.character(org_val))
+    }
+    "—"
+  }, character(1))
+}
+
+.format_ambiguity <- function(pct_vec, cnt_vec) {
+  vapply(seq_along(pct_vec), function(i) {
+    p <- pct_vec[i]
+    c_val <- cnt_vec[i]
+    if (is.na(p) && is.na(c_val)) return("—")
+    p_str <- if (is.na(p)) "NA%" else sprintf("%.2f%%", as.numeric(p))
+    c_str <- if (is.na(c_val)) "NA" else as.character(as.integer(c_val))
+    sprintf("%s (%s)", p_str, c_str)
+  }, character(1))
+}
+
+if (!is.null(local_blast_lib) && nrow(local_blast_lib) > 0L) {
+  htax_col <- if ("higher_taxonomy" %in% names(local_blast_lib)) local_blast_lib$higher_taxonomy else rep(NA_character_, nrow(local_blast_lib))
+  org_col <- if ("organism" %in% names(local_blast_lib)) local_blast_lib$organism else rep(NA_character_, nrow(local_blast_lib))
+  local_blast_lib$lowest_tax_rank <- .extract_lowest_tax_rank(htax_col, org_col)
+}
+
+if (nrow(local_blast_hits) > 0L) {
+  if (!"ambig_pct" %in% names(local_blast_hits)) local_blast_hits$ambig_pct <- NA_real_
+  if (!"ambig_count" %in% names(local_blast_hits)) local_blast_hits$ambig_count <- NA_integer_
+  if (!"organism" %in% names(local_blast_hits)) local_blast_hits$organism <- NA_character_
+  if (!"higher_taxonomy" %in% names(local_blast_hits)) local_blast_hits$higher_taxonomy <- NA_character_
+
+  local_blast_hits <- local_blast_hits %>%
+    mutate(
+      organism = .coalesce_organism_with_rank(.data$organism, .data$higher_taxonomy),
+      ident_display = sprintf("%.1f%%", .data$pident),
+      cov_display = sprintf("%.1f%%", .data$qcov),
+      ambiguity_display = .format_ambiguity(.data$ambig_pct, .data$ambig_count)
+    )
+
+  qc_local_blast <- evaluate_hit_quality_df(local_blast_hits$pident, local_blast_hits$qcov)
+  local_blast_hits <- dplyr::bind_cols(local_blast_hits, qc_local_blast) %>%
+    mutate(qc_status = .data$qc_symbol)
+
+  local_blast_summary <- local_blast_hits %>%
+    arrange(.data$qseqid, .data$evalue, desc(.data$bitscore)) %>%
+    group_by(.data$qseqid) %>%
+    slice_head(n = 1L) %>%
+    ungroup()
+} else {
+  local_blast_summary <- local_blast_hits %>%
+    mutate(
+      ident_display = character(0),
+      cov_display = character(0),
+      ambiguity_display = character(0),
+      qc_symbol = character(0),
+      qc_sym_class = character(0),
+      qc_row_class = character(0),
+      qc_reason = character(0),
+      qc_status = character(0)
+    )
+}
+
+if (!exists("dynamic_theme")) {
+  dynamic_theme <- reactableTheme(
+    color = "var(--tbl-text)",
+    backgroundColor = "var(--tbl-bg)",
+    borderColor = "var(--tbl-border)",
+    stripedColor = "var(--tbl-stripe)",
+    highlightColor = "var(--tbl-highlight)",
+    cellPadding = "6px 10px"
+  )
+}
+```

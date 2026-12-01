@@ -1,6 +1,6 @@
 Package: zbarc
 Title: Zhehao's Tools for DNA Barcoding and Downstream Analyses
-Version: 0.0.3
+Version: 0.0.4
 Authors@R: 
     person("Zhehao", "Hu", , "hu_zhehao@hotmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0009-0006-2408-1513"))
@@ -38,11 +38,13 @@ Imports:
     zhutilsr (>= 0.0.1),
     lifecycle
 Suggests:
-    splits (== 1.0-20),
+    splits,
     sangeranalyseR (>= 1.23.0)
 Additional_repositories:
     http://R-Forge.R-project.org
 Remotes: 
-    zzzhehao/zhutilsr@dev
+    zzzhehao/zhutilsr@dev,
+    roblanf/sangeranalyseR,
+    tomezard/splits
 Config/roxygen2/version: 8.1.1.9000
 URL: https://zzzhehao.github.io/zbarc/

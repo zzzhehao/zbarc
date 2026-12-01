@@ -1,0 +1,29 @@
+---
+title: "Local BLAST Reference Report"
+format:
+  html:
+    theme:
+      light: flatly
+      dark: darkly
+    page-layout: custom
+    toc: false
+execute:
+  echo: false
+  warning: false
+  message: false
+params:
+  description:
+    value: ""
+  input:
+    value: []
+---
+
+```{r}
+#| output: false
+local_blast_input <- params$input
+```
+
+{{< include _hit_quality_indicator.qmd >}}
+{{< include _local_blast_data.qmd >}}
+{{< include _local_blast_ui.qmd >}}
+{{< include _footer.qmd >}}

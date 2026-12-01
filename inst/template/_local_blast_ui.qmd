@@ -1,0 +1,368 @@
+
+```{=html}
+<style>
+  body {
+    padding: 1% 2%;
+    max-width: 100%;
+  }
+  #title-block-header {
+    margin-bottom: 16px;
+  }
+
+  :root, body.quarto-light {
+    --tbl-bg: #ffffff;
+    --tbl-text: #333333;
+    --tbl-border: #dfe2e5;
+    --tbl-stripe: #f6f8fa;
+    --tbl-highlight: #e6f2ff;
+    --tbl-details-bg: #fafbfc;
+    --tbl-accent: #0366d6;
+    --tbl-input-bg: #ffffff;
+  }
+
+  html[data-bs-theme="dark"],
+  body[data-bs-theme="dark"],
+  body.quarto-dark {
+    --tbl-bg: #282c34;
+    --tbl-text: #abb2bf;
+    --tbl-border: #181a1f;
+    --tbl-stripe: #2c313a;
+    --tbl-highlight: #323842;
+    --tbl-details-bg: #21252b;
+    --tbl-accent: #61afef;
+    --tbl-input-bg: #1e2229;
+    background-color: var(--tbl-bg);
+  }
+
+  .rt-tr-details {
+    background-color: var(--tbl-details-bg) !important;
+  }
+
+  .reactable input.rt-search,
+  .reactable input.rt-filter,
+  .rt-search,
+  .rt-filter {
+    background-color: var(--tbl-input-bg) !important;
+    color: var(--tbl-text) !important;
+    border: 1px solid var(--tbl-border) !important;
+    border-radius: 4px !important;
+  }
+
+  .reactable input.rt-search::placeholder,
+  .reactable input.rt-filter::placeholder,
+  .rt-search::placeholder,
+  .rt-filter::placeholder {
+    color: var(--tbl-text) !important;
+    opacity: 0.55;
+  }
+
+  .flat-cell {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: block;
+  }
+</style>
+```
+
+:::{.callout-note collapse="true" title="Run Description & Input"}
+
+Description: `r if (exists("params") && !is.null(params$description)) params$description else ""`
+
+Input Bundle: `r if (exists("local_blast_input") && is.character(local_blast_input) && length(local_blast_input) >= 1L) normalizePath(local_blast_input[1], mustWork = FALSE) else "in-memory zbarc_local_blast_run"`
+
+:::
+
+::: {.panel-tabset}
+
+## BLAST Hit Results
+
+```{r local_blast_tab1_ui}
+.render_url_link <- function(val) {
+  if (is.null(val) || length(val) == 0L || is.na(val) || !nzchar(trimws(as.character(val)))) {
+    return("—")
+  }
+  esc <- htmltools::htmlEscape(as.character(val))
+  sprintf('<a href="%s" target="_blank" rel="noopener">Open</a>', esc)
+}
+
+.flat_col_def <- function(name, width = NULL, minWidth = 130, maxWidth = 240, fmt = NULL, cell_fn = NULL) {
+  colDef(
+    name = name,
+    width = width,
+    minWidth = minWidth,
+    maxWidth = maxWidth,
+    format = fmt,
+    cell = if (!is.null(cell_fn)) {
+      cell_fn
+    } else {
+      function(value) {
+        txt <- if (is.null(value) || length(value) == 0L || is.na(value) || !nzchar(trimws(as.character(value)))) {
+          "—"
+        } else {
+          as.character(value)
+        }
+        esc <- htmltools::htmlEscape(txt)
+        htmltools::tags$span(class = "flat-cell", title = esc, esc)
+      }
+    }
+  )
+}
+
+.build_hit_columns <- function(df_ref, include_query = TRUE) {
+  cols <- list()
+  if (include_query) {
+    cols$qseqid <- .flat_col_def("Query Seq", minWidth = 160, maxWidth = 260)
+  }
+  cols$organism <- .flat_col_def("Organism", minWidth = 160, maxWidth = 260)
+  cols$url <- colDef(
+    name = "Record Link",
+    width = 100,
+    minWidth = 95,
+    maxWidth = 110,
+    html = TRUE,
+    cell = .render_url_link
+  )
+  cols$qc_status <- colDef(
+    name = "",
+    width = 34,
+    minWidth = 34,
+    maxWidth = 34,
+    align = "center",
+    sortable = FALSE,
+    filterable = FALSE,
+    cell = render_qc_badge_cell(df_ref)
+  )
+  cols$ident_display <- .flat_col_def("Identity", width = 95, minWidth = 90, maxWidth = 110)
+  cols$cov_display <- .flat_col_def("Coverage", width = 95, minWidth = 90, maxWidth = 110)
+  cols$evalue <- colDef(
+    name = "E-value",
+    width = 105,
+    minWidth = 95,
+    maxWidth = 120,
+    cell = function(v) sprintf("%.2e", v)
+  )
+  cols$ambiguity_display <- .flat_col_def("Ambiguity", minWidth = 120, maxWidth = 160)
+  cols$length <- colDef(name = "Length", width = 80, minWidth = 75, maxWidth = 95)
+  cols$gapopen <- colDef(name = "Gaps", width = 75, minWidth = 70, maxWidth = 90)
+  cols$locality <- .flat_col_def("Locality", minWidth = 120, maxWidth = 180)
+  cols$seq_id <- .flat_col_def("Seq ID", minWidth = 120, maxWidth = 180)
+  cols$source_db <- .flat_col_def("Origin", width = 85, minWidth = 80, maxWidth = 105)
+  cols$secondary_ids <- .flat_col_def("Secondary IDs", minWidth = 130, maxWidth = 220)
+  cols$marker <- .flat_col_def("Marker", minWidth = 100, maxWidth = 150)
+  cols$authors <- .flat_col_def("Authors", minWidth = 140, maxWidth = 220)
+  cols$bitscore <- colDef(
+    name = "Bit Score",
+    width = 95,
+    minWidth = 90,
+    maxWidth = 110,
+    format = colFormat(digits = 1)
+  )
+  cols$sseqid <- .flat_col_def("Library sseqid", minWidth = 150, maxWidth = 240)
+  cols$qc_symbol <- colDef(show = FALSE)
+  cols$qc_sym_class <- colDef(show = FALSE)
+  cols$qc_row_class <- colDef(show = FALSE)
+  cols$qc_reason <- colDef(show = FALSE)
+  cols
+}
+
+desired_hit_cols <- c(
+  "qseqid", "organism", "url", "qc_status", "ident_display", "cov_display", "evalue",
+  "ambiguity_display", "length", "gapopen", "locality", "seq_id", "source_db",
+  "secondary_ids", "marker", "authors", "bitscore", "sseqid",
+  "qc_symbol", "qc_sym_class", "qc_row_class", "qc_reason"
+)
+
+if (nrow(local_blast_hits) == 0L) {
+  htmltools::div(
+    class = "alert alert-info",
+    "No alignments met the E-value threshold in this local BLAST run."
+  )
+} else {
+  l1_df <- local_blast_summary[, intersect(desired_hit_cols, names(local_blast_summary)), drop = FALSE]
+
+  reactable(
+    l1_df,
+    class = "qc-tinted-table",
+    rowClass = qc_row_class_fn(l1_df),
+    theme = dynamic_theme,
+    highlight = TRUE,
+    compact = TRUE,
+    filterable = TRUE,
+    searchable = TRUE,
+    defaultPageSize = 30,
+    onClick = "expand",
+    style = list(fontSize = "13px"),
+    columns = .build_hit_columns(l1_df, include_query = TRUE),
+    details = function(idx) {
+      q_curr <- l1_df$qseqid[idx]
+      sub_hits <- local_blast_hits %>%
+        filter(.data$qseqid == q_curr) %>%
+        arrange(.data$evalue, desc(.data$bitscore))
+      l2_cols <- setdiff(intersect(desired_hit_cols, names(sub_hits)), "qseqid")
+      l2_df <- sub_hits[, l2_cols, drop = FALSE]
+
+      htmltools::div(
+        style = "padding: 12px 16px; border-left: 3px solid var(--tbl-accent);",
+        htmltools::h5(paste("All Hits for Query:", q_curr), style = "margin-top: 0; color: var(--tbl-text);"),
+        reactable(
+          l2_df,
+          class = "qc-tinted-table",
+          rowClass = qc_row_class_fn(l2_df),
+          theme = dynamic_theme,
+          compact = TRUE,
+          highlight = TRUE,
+          style = list(fontSize = "12.5px"),
+          columns = .build_hit_columns(l2_df, include_query = FALSE)
+        )
+      )
+    }
+  )
+}
+```
+
+## Parameters & Logs
+
+::: {.panel-tabset}
+
+### BLAST Run Parameters
+
+```{r local_blast_tab2a_ui}
+reactable(
+  local_blast_params,
+  theme = dynamic_theme,
+  compact = TRUE,
+  striped = TRUE,
+  searchable = TRUE,
+  pagination = FALSE,
+  style = list(fontSize = "13px"),
+  columns = list(
+    parameter = colDef(name = "Parameter / Metadata Key", width = 220, style = list(fontWeight = "600")),
+    value = colDef(name = "Recorded Value", minWidth = 350)
+  )
+)
+```
+
+### DB Build & Ingestion Log
+
+```{r local_blast_tab2b_ui}
+b_log <- if (!is.null(local_blast_db_info$build_log)) local_blast_db_info$build_log else NULL
+
+if (is.null(b_log)) {
+  htmltools::div(
+    class = "alert alert-info",
+    "No database build log was recorded for this BLAST database."
+  )
+} else {
+  build_summary_tbl <- tibble::tibble(
+    field = c(
+      "built_at", "db_path", "db_name", "n_libraries",
+      "n_seqs_before_dedup", "n_dups_removed", "deduplicate_policy",
+      "n_seqs_final", "source_breakdown", "makeblastdb_cmd"
+    ),
+    value = c(
+      as.character(b_log$built_at),
+      as.character(b_log$db_path),
+      as.character(b_log$db_name),
+      as.character(b_log$n_libraries),
+      as.character(b_log$n_seqs_before_dedup),
+      as.character(b_log$n_dups_removed),
+      as.character(b_log$deduplicate_policy),
+      as.character(b_log$n_seqs_final),
+      if (length(b_log$source_counts) > 0L) {
+        paste(sprintf("%s=%d", names(b_log$source_counts), unlist(b_log$source_counts)), collapse = ", ")
+      } else {
+        "<none>"
+      },
+      as.character(b_log$makeblastdb_cmd)
+    )
+  )
+
+  htmltools::tagList(
+    htmltools::h5("Database Build Summary"),
+    reactable(
+      build_summary_tbl,
+      theme = dynamic_theme,
+      compact = TRUE,
+      striped = TRUE,
+      pagination = FALSE,
+      style = list(fontSize = "12.5px", marginBottom = "18px")
+    ),
+    htmltools::h5("Ingested Library Summaries"),
+    reactable(
+      b_log$ingest_summaries,
+      theme = dynamic_theme,
+      compact = TRUE,
+      striped = TRUE,
+      pagination = FALSE,
+      style = list(fontSize = "12.5px", marginBottom = "18px")
+    ),
+    htmltools::h5("Ingestion & Filtering Step Log"),
+    reactable(
+      b_log$ingest_logs,
+      theme = dynamic_theme,
+      compact = TRUE,
+      striped = TRUE,
+      filterable = TRUE,
+      defaultPageSize = 20,
+      style = list(fontSize = "12.5px")
+    )
+  )
+}
+```
+
+:::
+
+## Library Sequences
+
+```{r local_blast_tab3_ui}
+if (is.null(local_blast_lib) || nrow(local_blast_lib) == 0L) {
+  htmltools::div(
+    class = "alert alert-warning",
+    "Library metadata is not available for this database."
+  )
+} else {
+  lib_display <- local_blast_lib %>%
+    select(
+      sseqid, seq_id, accession, bin_uri,
+      source_db, organism, lowest_tax_rank,
+      seq_length, ambig_pct, marker,
+      url, locality, curation_status
+    )
+
+  reactable(
+    lib_display,
+    theme = dynamic_theme,
+    filterable = TRUE,
+    searchable = TRUE,
+    compact = TRUE,
+    highlight = TRUE,
+    defaultPageSize = 30,
+    style = list(fontSize = "12.5px"),
+    columns = list(
+      sseqid = .flat_col_def("Library sseqid", minWidth = 150, maxWidth = 230),
+      seq_id = .flat_col_def("Seq ID", minWidth = 115, maxWidth = 170),
+      accession = .flat_col_def("Accession", minWidth = 115, maxWidth = 160),
+      bin_uri = .flat_col_def("BIN URI", minWidth = 120, maxWidth = 160),
+      source_db = .flat_col_def("Origin", width = 85, minWidth = 80, maxWidth = 105),
+      organism = .flat_col_def("Organism", minWidth = 155, maxWidth = 240),
+      lowest_tax_rank = .flat_col_def("Lowest Taxonomy Rank", minWidth = 155, maxWidth = 240),
+      seq_length = colDef(name = "Length (bp)", width = 100, minWidth = 90, maxWidth = 115),
+      ambig_pct = colDef(name = "Ambig (%)", format = colFormat(digits = 2), width = 95, minWidth = 90, maxWidth = 110),
+      marker = .flat_col_def("Marker", minWidth = 100, maxWidth = 150),
+      url = colDef(
+        name = "Record Link",
+        width = 100,
+        minWidth = 95,
+        maxWidth = 110,
+        html = TRUE,
+        cell = .render_url_link
+      ),
+      locality = .flat_col_def("Locality", minWidth = 120, maxWidth = 180),
+      curation_status = .flat_col_def("Status", minWidth = 120, maxWidth = 160)
+    )
+  )
+}
+```
+
+:::
