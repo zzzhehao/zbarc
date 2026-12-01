@@ -8,6 +8,7 @@
 #'
 #' @family bold
 #' @return A list containing `successful_terms` returned by the BOLD query preprocessor API.
+#' @export
 bold_validate_query <- function(query, max_chars = 240) {
   if (nchar(query) <= max_chars) {
     url <- httr::modify_url(
@@ -59,6 +60,7 @@ bold_validate_query <- function(query, max_chars = 240) {
 #'
 #' @family bold
 #' @return A character string giving the BOLD `query_id` token.
+#' @export
 bold_get_token <- function(validated_query, extent = "full") {
   url <- httr::modify_url(
     "https://portal.boldsystems.org/api/query",
@@ -86,6 +88,7 @@ bold_get_token <- function(validated_query, extent = "full") {
 #'
 #' @family bold
 #' @return A UTF-8 character string containing the raw downloaded records.
+#' @export
 bold_download <- function(query_id, format = "tsv") {
   url <- httr::modify_url(sprintf("https://portal.boldsystems.org/api/documents/%s/download", query_id), 
                           query = list(format = format))
@@ -102,6 +105,7 @@ bold_download <- function(query_id, format = "tsv") {
 #'
 #' @family bold
 #' @return A `data.frame` of parsed BOLD records.
+#' @export
 bold_read_data <- function(raw_text, format) {
   if (format %in% c("tsv", "dwc")) {
     read.delim(text = raw_text, sep = "\t", header = TRUE, stringsAsFactors = FALSE)
@@ -122,6 +126,7 @@ bold_read_data <- function(raw_text, format) {
 #'
 #' @family bold
 #' @return Result of `zhutilsr::safe_write()`.
+#' @export
 bold_write_data <- function(obj, dir = NULL, file = NULL, format = "tsv") {
   # Handle when a full path is passed directly to 'file' instead of splitting dir/file
   if (is.null(dir) && !is.null(file)) {
@@ -240,6 +245,7 @@ bold_write_data <- function(obj, dir = NULL, file = NULL, format = "tsv") {
 #'   returned to the R environment.
 #' @param output_file Character or `NULL`. Target file name or path when saving to disk.
 #' @param max_chars Integer. Maximum character length per query chunk. Default is `240`.
+#' @param return Logical. Whether to return the parsed result. Can keep your console clean when results are saved to file rather used directly in R. Default to `TRUE`.
 #'
 #' @return A combined `data.frame` of retrieved BOLD records, or `NULL` if no records were retrieved.
 #' @family bold
@@ -250,8 +256,9 @@ bold_retrieve <- function(
     extent = "full",
     output_dir = NULL,
     output_file = NULL,
-    max_chars = 240)
-{
+    max_chars = 240,
+    return = TRUE
+) {
     query_chunks <- .chunk_query_terms(query, max_chars = max_chars)
     n_chunks <- length(query_chunks)
     total_steps <- n_chunks * 4L
@@ -319,7 +326,11 @@ bold_retrieve <- function(
         cli::cli_alert_success("File saved successfully.")
     }
 
-    return(bold_df)
+    if (return) {
+        return(bold_df)
+    } else {
+        invisible(NULL)
+    }
 }
 
 #' Construct and Validate a BOLD API Query

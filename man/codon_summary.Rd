@@ -4,12 +4,14 @@
 \alias{codon_summary}
 \title{Check Stop Codons and Reading Frames in a Protein-Coding Alignment}
 \usage{
-codon_summary(aln, code, verbose = T)
+codon_summary(aln, code, alignment = FALSE, verbose = TRUE)
 }
 \arguments{
-\item{aln}{A named \code{DNAbin} alignment object.}
+\item{aln}{A named \code{DNAbin} object.}
 
 \item{code}{Integer or character. Genetic code passed to \code{code} in \code{\link[ape:trans]{ape::trans()}}.}
+
+\item{alignment}{Logical. Whether the input \code{aln} is actually an alignment or unaligned contigs. If set to \code{TRUE}, gaps at the start and end of the sequences are not trimmed, and it performs additional test assuming that all sequence share the same stop-codon free reading frame.}
 
 \item{verbose}{Logical. Whether to print status messages via \code{cli}. Default is \code{TRUE}.}
 }
@@ -23,12 +25,12 @@ Check Stop Codons and Reading Frames in a Protein-Coding Alignment
 Other alignment:
 \code{\link[=check_polish]{check_polish()}},
 \code{\link[=concatenate_alignment]{concatenate_alignment()}},
+\code{\link[=find_model]{find_model()}},
 \code{\link[=gblocks]{gblocks()}},
 \code{\link[=mafft]{mafft()}},
 \code{\link[=polish_alignment]{polish_alignment()}},
 \code{\link[=split_concat_alignment]{split_concat_alignment()}},
 \code{\link[=summarize_alignment]{summarize_alignment()}},
-\code{\link[=test_sub_model]{test_sub_model()}},
 \code{\link[=trim_empty_columns]{trim_empty_columns()}}
 }
 \concept{alignment}

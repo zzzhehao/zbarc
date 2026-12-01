@@ -21,12 +21,12 @@ Visually Compare Original and Polished Alignments with MAFFT
 Other alignment:
 \code{\link[=codon_summary]{codon_summary()}},
 \code{\link[=concatenate_alignment]{concatenate_alignment()}},
+\code{\link[=find_model]{find_model()}},
 \code{\link[=gblocks]{gblocks()}},
 \code{\link[=mafft]{mafft()}},
 \code{\link[=polish_alignment]{polish_alignment()}},
 \code{\link[=split_concat_alignment]{split_concat_alignment()}},
 \code{\link[=summarize_alignment]{summarize_alignment()}},
-\code{\link[=test_sub_model]{test_sub_model()}},
 \code{\link[=trim_empty_columns]{trim_empty_columns()}}
 }
 \concept{alignment}

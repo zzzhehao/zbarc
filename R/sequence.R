@@ -564,7 +564,7 @@ gmyc_eval <- function(contree, prefix = NULL, method = "both") {
 #' @return Character path to the created run output directory (`file.path(output_folder, run_name)`).
 #' @export
 #' @family alignment
-test_sub_model <- function(
+find_model <- function(
     fasta_path,
     run_name,
     output_folder,

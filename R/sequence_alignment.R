@@ -186,8 +186,9 @@ check_polish <- function(
 
 #' Check Stop Codons and Reading Frames in a Protein-Coding Alignment
 #'
-#' @param aln A named `DNAbin` alignment object.
+#' @param aln A named `DNAbin` object.
 #' @param code Integer or character. Genetic code passed to `code` in [ape::trans()].
+#' @param alignment Logical. Whether the input `aln` is actually an alignment or unaligned contigs. If set to `TRUE`, gaps at the start and end of the sequences are not trimmed, and it performs additional test assuming that all sequence share the same stop-codon free reading frame. 
 #' @param verbose Logical. Whether to print status messages via `cli`. Default is `TRUE`.
 #'
 #' @return Invisibly returns a named list with elements `raw`, `tbl`, and `result`.
@@ -196,87 +197,147 @@ check_polish <- function(
 codon_summary <- function(
     aln, 
     code,
-    verbose = T
+    alignment = FALSE,
+    verbose = TRUE
 ) {
     contig_names <- names(aln)
-    stopcodon.summary <- contig_names %>% purrr::map(\(seqname){
+    stopcodon.summary <- contig_names %>% purrr::map(\(seqname) {
         seq <- aln[seqname]
     
-        # clean aln gaps
-        gaps <- seq %>% as.character() %>% unlist == "-"
-        seq[[1]] <- seq[[1]][!gaps]
+        # Clean gaps only if input is unaligned contigs
+        if (!alignment) {
+            gaps <- unlist(as.character(seq)) == "-"
+            seq[[1]] <- seq[[1]][!gaps]
+        }
     
-        # summary init
+        # Summary init
         trans <- data.frame(
-            stopcodon = T,
-            count = 1,
-            loc = 1
+            stopcodon = TRUE,
+            count = 1L,
+            loc = 1L
         )
     
-        headtrim = -1
+        headtrim <- -1L
         seqsc <- seq
     
+        # Only allow 5' head-trimming when sequences are unaligned;
+        # for alignments, evaluate all sequences from the exact same column 1.
+        keep_checking <- TRUE
         while (
-            any(trans$stopcodon) &&
-            any(trans$count == 1) &&
+            keep_checking &&
+            any(trans$stopcodon, na.rm = TRUE) &&
+            any(trans$count == 1, na.rm = TRUE) &&
             any(purrr::discard(trans$loc, is.na) <= 3)
         ) {
-            trans <- purrr::map_dfr(1:3, \(i){
-                aa <- ape::trans(seqsc, code = code, codonstart = i)
-                stopcodon <- as.character(aa) %>% unlist() == "*"
+            trans <- purrr::map_dfr(1:3, \(i) {
+                seq_len <- length(seqsc[[1]])
+                usable_len <- seq_len - ((seq_len - i + 1) %% 3)
+                
+                if (usable_len < i) {
+                    return(data.frame(
+                        seq = seqname,
+                        frame = i,
+                        stopcodon = NA,
+                        count = 0L,
+                        loc = NA_integer_
+                    ))
+                }
+                
+                seq_trimmed <- seqsc
+                seq_trimmed[[1]] <- seqsc[[1]][i:usable_len]
+                
+                aa <- ape::trans(seq_trimmed, code = code, codonstart = 1)
+                stopcodon <- unlist(as.character(aa)) == "*"
                 stopcodon.res <- any(stopcodon)
                 count <- sum(stopcodon)
                 loc <- which(stopcodon)
-                if (length(loc) == 0) {loc <- NA}
-                loc_first <- loc[[1]]
+                loc_first <- if (length(loc) == 0) NA_integer_ else loc[[1]]
+                
                 data.frame(
                     seq = seqname, 
                     frame = i, 
-                    stopcodon = stopcodon.res[[1]], 
+                    stopcodon = stopcodon.res, 
                     count = count, 
-                    loc = loc_first)
+                    loc = loc_first
+                )
             }) %>% tibble::remove_rownames()
     
             seqsc[[1]] <- seqsc[[1]][-(1:3)]
-            headtrim <- headtrim + 1
+            headtrim <- headtrim + 1L
+            
+            if (alignment) keep_checking <- FALSE
         }
     
         return(list(summary = trans, headtrim_step = headtrim, seq = seq))
     })
     
-    stopcodon.summary.tbl <- purrr::map_dfr(stopcodon.summary, \(x){
-        x$summary
-    })
+    stopcodon.summary.tbl <- purrr::map_dfr(stopcodon.summary, \(x) x$summary)
 
     stopcodon.summary.res <- stopcodon.summary.tbl %>% 
         dplyr::group_by(seq) %>% 
         dplyr::group_map(~ {
-            if (any(!.x$stopcodon)) {
-                data.frame(seq = .y[1,1], stopcodon = FALSE)
-            } else {
-                data.frame(seq = .y[1,1], stopcodon = TRUE)
-            }
+            has_stopcodon <- !any(.x$stopcodon == FALSE, na.rm = TRUE)
+            frame_clean <- .x %>% 
+                dplyr::filter(!is.na(stopcodon), stopcodon == FALSE) %>% 
+                dplyr::pull(frame)
+            
+            frame_code <- rep(FALSE, 3)
+            frame_code[frame_clean] <- TRUE
+
+            data.frame(
+                seq = .y[[1, 1]], 
+                stopcodon = has_stopcodon, 
+                frame_code = zhutilsr::.bitencode(frame_code)
+            )
         }) %>% 
         dplyr::bind_rows()
 
-    trim.scheme <- stopcodon.summary %>% purrr::map_dfr(\(x){
-        frame <- x$summary %>% dplyr::filter(!stopcodon) %>% .[1,] %>% .$frame
-        trimstep <- x$headtrim_step
-        trimbp <- trimstep*3 + frame - 1
-        return(data.frame(seq = x$summary[1,1], trim_bp = trimbp))
+    trim.scheme <- stopcodon.summary %>% purrr::map_dfr(\(x) {
+        clean_frames <- x$summary %>% dplyr::filter(!is.na(stopcodon), !stopcodon)
+        if (nrow(clean_frames) == 0) {
+            return(data.frame(seq = x$summary[1, 1], trim_bp = NA_real_))
+        }
+        frame <- clean_frames$frame[1]
+        trimbp <- x$headtrim_step * 3 + frame - 1
+        data.frame(seq = x$summary[1, 1], trim_bp = trimbp)
     })
 
-    stopcodon.summary.res <- dplyr::left_join(stopcodon.summary.res, trim.scheme)
+    stopcodon.summary.res <- dplyr::left_join(stopcodon.summary.res, trim.scheme, by = "seq")
 
-    if (all(contig_names %in% (stopcodon.summary.tbl %>% dplyr::filter(!stopcodon) %>% .$seq))) {
-        if (verbose) {
-            cli::cli_alert_success("All contig has a reading frame without stop codon")
-        }
+    passing_seqs <- stopcodon.summary.tbl %>% 
+        dplyr::filter(!is.na(stopcodon), !stopcodon) %>% 
+        dplyr::pull(seq)
+
+    if (all(contig_names %in% passing_seqs)) {
         fail <- NULL
-    } else {
-        fail <- contig_names[which(!contig_names %in% (stopcodon.summary.tbl %>% dplyr::filter(!stopcodon) %>% .$seq))]
         if (verbose) {
-            cli::cli_alert_warning("Contigs {paste(fail)} contain stop codon at all three reading frames. Check direction.")
+            cli::cli_alert_success("All contigs have a reading frame without a stop codon.")
+        }
+    } else {
+        fail <- contig_names[!contig_names %in% passing_seqs]
+        if (verbose) {
+            cli::cli_alert_warning("Contigs {paste(fail, collapse = ', ')} contain stop codons in all three reading frames. Check direction.")
+        }
+    }
+
+    if (alignment && verbose && is.null(fail)) {
+        frame_counts <- stopcodon.summary.tbl %>% 
+            dplyr::select(seq, frame, stopcodon) %>% 
+            tidyr::pivot_wider(names_from = frame, values_from = stopcodon, names_prefix = "frame_") %>% 
+            dplyr::summarise(
+                dplyr::across(dplyr::starts_with("frame_"), ~ sum(.x, na.rm = TRUE))
+            ) %>% 
+            unlist()
+        
+        if (0 %in% frame_counts) {
+            shared_frames <- which(frame_counts == 0)
+            cli::cli_alert_success("Alignment check: all contigs share stop-codon-free reading frame {paste(shared_frames, collapse = '/')}.")
+        } else {
+            sc_count_min <- which.min(frame_counts)
+            problematic <- stopcodon.summary.tbl %>% 
+                dplyr::filter(frame == sc_count_min, stopcodon) %>% 
+                dplyr::pull(seq)
+            cli::cli_alert_warning("Alignment check: contigs do not share a stop-codon-free reading frame. Frame {sc_count_min} is clean for most sequences, except: {paste(problematic, collapse = ', ')}.")
         }
     }
 
@@ -284,7 +345,11 @@ codon_summary <- function(
         cli::cli_alert_info("Codon check completed. You can access summaries by `.$raw`, `.$tbl`, or `.$result`.")
     }
 
-    return(invisible(list(raw = stopcodon.summary, tbl = stopcodon.summary.tbl, result = stopcodon.summary.res)))
+    return(invisible(list(
+        raw = stopcodon.summary, 
+        tbl = stopcodon.summary.tbl, 
+        result = stopcodon.summary.res
+    )))
 }
 
 #' Remove Empty Columns from an Alignment

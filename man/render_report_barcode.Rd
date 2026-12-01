@@ -5,15 +5,17 @@
 \title{Generate a Combined Barcoding HTML Report}
 \usage{
 render_report_barcode(
-  bold_jsonl,
-  blast_json,
-  fasta,
+  bold_jsonl = NULL,
+  blast_json = NULL,
+  fasta = NULL,
   metadata = NULL,
   key_col = NULL,
   aligned = TRUE,
   output_file,
   description = as.character(Sys.Date()),
-  mafft_args = NULL
+  mafft_args = NULL,
+  extra_reports = NULL,
+  standalone = TRUE
 )
 }
 \arguments{
@@ -23,7 +25,20 @@ render_report_barcode(
 
 \item{fasta}{Character. Path to a sequence FASTA file.}
 
-\item{metadata}{Optional \code{data.frame} containing sequence/specimen metadata. Default is \code{NULL}.}
+\item{metadata}{Optional \code{data.frame} containing sequence/specimen metadata. Column types
+control sorting and filtering in the \strong{Overview & Metadata} tab:
+\itemize{
+\item \strong{Numeric (\code{numeric}, \code{integer}):} Treated as continuous variables with numeric
+sorting and range filtering (e.g., \code{10 - 25}, \verb{>= 15}, \verb{<= 50}).
+\item \strong{Factor (\code{factor}):} Treated as discrete categorical variables with \strong{exact-match}
+filtering, supporting multiple selections via dropdown or comma-separated values
+(e.g., \verb{Site I, Site VII}). Any discrete variable must be passed as a \code{factor} (or
+\code{character} if substring matching is desired). A warning is issued if a factor level
+or value contains \verb{,}.
+\item \strong{Character (\code{character}):} Treated as pure character strings using standard
+substring/text matching.
+}
+Default is \code{NULL}.}
 
 \item{key_col}{Unquoted column name in \code{metadata} matching sequence names. Default is \code{NULL}.}
 
@@ -35,6 +50,14 @@ render_report_barcode(
 
 \item{mafft_args}{Character vector or \code{NULL}. Additional arguments passed to \code{\link[=mafft]{mafft()}} when
 \code{aligned = FALSE}. Default is \code{NULL}.}
+
+\item{extra_reports}{Optional S7 object or list of objects created by
+\code{\link[=extra_report_spec]{extra_report_spec()}} to add extra report tabsets and overview columns.
+Default is \code{NULL}.}
+
+\item{standalone}{Logical. If \code{TRUE} (default), embeds external resources into a
+self-contained HTML file for easy sharing. Set to \code{FALSE} for faster local
+rendering with external supporting files placed alongside \code{output_file}.}
 }
 \value{
 Invisibly returns the normalized path to the generated HTML file.
@@ -44,6 +67,7 @@ Generate a Combined Barcoding HTML Report
 }
 \seealso{
 Other report:
+\code{\link[=extra_report_spec]{extra_report_spec()}},
 \code{\link[=render_report]{render_report()}}
 }
 \concept{report}

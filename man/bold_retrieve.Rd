@@ -10,7 +10,8 @@ bold_retrieve(
   extent = "full",
   output_dir = NULL,
   output_file = NULL,
-  max_chars = 240
+  max_chars = 240,
+  return = TRUE
 )
 }
 \arguments{
@@ -26,6 +27,8 @@ returned to the R environment.}
 \item{output_file}{Character or \code{NULL}. Target file name or path when saving to disk.}
 
 \item{max_chars}{Integer. Maximum character length per query chunk. Default is \code{240}.}
+
+\item{return}{Logical. Whether to return the parsed result. Can keep your console clean when results are saved to file rather used directly in R. Default to \code{TRUE}.}
 }
 \value{
 A combined \code{data.frame} of retrieved BOLD records, or \code{NULL} if no records were retrieved.
