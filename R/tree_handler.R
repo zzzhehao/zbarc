@@ -370,7 +370,7 @@ tree_reroot <- function (tree, outgroup, outgroups = NULL, match.method = NULL)
 
     if (!is.null(x.exp)) {
         xmax <- max(tree@phylo$edge.length)
-        gtre <- gtre + ggtree::xlim(c(-0*x.exp[[1]], xmax*x.exp[[2]]))
+        gtre <- gtre + ggtree::xlim(c(-x.exp[[1]], xmax*(1+x.exp[[2]])))
     }
 
     return(gtre)
