@@ -468,11 +468,6 @@ prepare_mrbayes_nexus <- function(
 #' @param x An object of class `"mrbayes_nexus_summary"`.
 #' @param ... Further arguments passed to or from other methods.
 #' @export
-#' Print Method for MrBayes NEXUS Summary
-#'
-#' @param x An object of class `"mrbayes_nexus_summary"`.
-#' @param ... Further arguments passed to or from other methods.
-#' @export
 print.mrbayes_nexus_summary <- function(x, ...) {
     n_mod <- sum(x$taxon_lut$modified)
 
