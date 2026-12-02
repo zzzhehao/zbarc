@@ -597,17 +597,24 @@ find_model <- function(
 #' matching `pattern` in `field`, optionally retaining a random subset of matched sequences.
 #' 
 #' @param aln A named `DNAbin` alignment object.
+#' @param metadata A `data.frame` containing `INSDSeq_primary-accession` and `field`.
 #' @param field Character. Column name in `metadata` to match against `pattern`.
 #' @param pattern Character. Regular expression pattern; matching records are selected for exclusion.
 #' @param retain Numeric or integer. Number of matching sequences to randomly retain rather than
 #'   exclude. Default is `0`.
 #' @param seed Integer or `NULL`. Optional random seed passed to [set.seed()] when `retain != 0`.
-#' @param metadata A `data.frame` containing `INSDSeq_primary-accession` and `field`.
 #'
 #' @return A filtered `DNAbin` alignment object.
 #' @export
 #' @family management
-exclude_by_meta <- function(aln, field, pattern, retain = 0, seed = NULL, metadata) {
+exclude_by_meta <- function(
+    aln, 
+    metadata,
+    field, 
+    pattern, 
+    retain = 0, 
+    seed = NULL 
+) {
     exclude.meta <- metadata %>% 
         dplyr::filter(stringr::str_detect(.data[[field]], pattern)) %>% 
         dplyr::filter(`INSDSeq_primary-accession` %in% names(aln))

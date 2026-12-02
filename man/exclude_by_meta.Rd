@@ -4,10 +4,12 @@
 \alias{exclude_by_meta}
 \title{Exclude Sequences from an Alignment by Filtering Metadata}
 \usage{
-exclude_by_meta(aln, field, pattern, retain = 0, seed = NULL, metadata)
+exclude_by_meta(aln, metadata, field, pattern, retain = 0, seed = NULL)
 }
 \arguments{
 \item{aln}{A named \code{DNAbin} alignment object.}
+
+\item{metadata}{A \code{data.frame} containing \code{INSDSeq_primary-accession} and \code{field}.}
 
 \item{field}{Character. Column name in \code{metadata} to match against \code{pattern}.}
 
@@ -17,8 +19,6 @@ exclude_by_meta(aln, field, pattern, retain = 0, seed = NULL, metadata)
 exclude. Default is \code{0}.}
 
 \item{seed}{Integer or \code{NULL}. Optional random seed passed to \code{\link[=set.seed]{set.seed()}} when \code{retain != 0}.}
-
-\item{metadata}{A \code{data.frame} containing \code{INSDSeq_primary-accession} and \code{field}.}
 }
 \value{
 A filtered \code{DNAbin} alignment object.

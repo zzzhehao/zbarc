@@ -108,7 +108,7 @@ mrbayes_mcmc_cmd <- function(
         nchains = as.integer(nchains),
         nruns = as.integer(nruns),
         relburnin = relburnin,
-        burninfrac = as.numeric(burinfrac),
+        burninfrac = as.numeric(burninfrac),
         samplefreq = as.integer(samplefreq),
         printfreq = as.integer(printfreq),
         diagnfreq = as.integer(diagnfreq),
