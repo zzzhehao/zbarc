@@ -159,9 +159,10 @@ tree_relabel <- function(tree, identifier = "sequence", mapper) {
 #' @param outgroups Character vector or `NULL`. Explicit vector of tip labels defining the outgroup.
 #' @param match.method Character or `NULL`. Matching strategy when `outgroups` is `NULL`:
 #'   `"best"` uses `zhutilsr::find_best_match()`, while `"include"` matches substrings via regex.
+#' @param edgelabel Logical. Passed to [ape::root()]. See Czech et al. 2017. 
 #' 
 #' @details
-#' Proper rerooting is currently only guaranteed for consensus trees produced by MrBayes due to
+#' Proper rerooting requires matching the setting of `edgelabel` with programs used for producing the tree file due to 
 #' inconsistent conventions for branch support values across phylogenetic tools (see Czech et al., 2017).
 #' 
 #' @return A rerooted `tidytree` `treedata` object.
@@ -169,73 +170,89 @@ tree_relabel <- function(tree, identifier = "sequence", mapper) {
 #' @references Czech, L., Huerta-Cepas, J. and Stamatakis, A. (2017) “A Critical Review on the Use of Support Values in Tree Viewers and Bioinformatics Toolkits,” Molecular Biology and Evolution, 34(6), pp. 1535–1542. Available at: https://doi.org/10.1093/molbev/msx055.
 #' @export
 #' @family tree
-tree_reroot <- function (tree, outgroup, outgroups = NULL, match.method = NULL) 
-{
-    # 1. Enforce integer type (tidytree expects integer node IDs for mapping)
+tree_reroot <- function(tree, outgroup, outgroups = NULL, match.method = NULL,
+                        edgelabel = TRUE) {
+    # 1. Enforce integer node IDs in @data
     if (!is.null(tree@data) && "node" %in% colnames(tree@data)) {
         tree@data$node <- as.integer(tree@data$node)
     }
-    
-    # 2. Repair irregular edge matrices commonly produced by MrBayes/treeio
+
     phy <- tree@phylo
     ntip <- ape::Ntip(phy)
     nnode <- ape::Nnode(phy)
-    
-    # tidytree invalidates trees if max node exceeds ntip+nnode, or root != ntip+1
+
+    # 2. Repair irregular edge matrices (e.g., MrBayes/treeio)
     if (max(phy$edge) > (ntip + nnode) || min(phy$edge[, 1]) != (ntip + 1)) {
-        # Find the true root node
         root_node <- unique(phy$edge[, 1][!phy$edge[, 1] %in% phy$edge[, 2]])
-        
         if (length(root_node) == 1) {
-            # Remap old internal nodes to a perfectly contiguous sequence starting at Ntip + 1
             old_internal <- unique(c(phy$edge[, 1], phy$edge[phy$edge[, 2] > ntip, 2]))
             old_internal <- c(root_node, setdiff(old_internal, root_node))
             new_internal <- seq(ntip + 1, length.out = length(old_internal))
-            
+
             map <- integer(max(phy$edge, na.rm = TRUE))
             map[1:ntip] <- 1:ntip
             map[old_internal] <- new_internal
-            
-            # Apply mapping to edge matrix
+
             phy$edge[, 1] <- map[phy$edge[, 1]]
             phy$edge[, 2] <- map[phy$edge[, 2]]
-            tree@phylo <- phy
-            
-            # Apply mapping to data slot so node stats stay perfectly aligned
             if (!is.null(tree@data) && "node" %in% colnames(tree@data)) {
                 tree@data$node <- map[tree@data$node]
             }
         }
     }
-    
+
     # 3. Match outgroups
     if (is.null(outgroups)) {
-        if (match.method == "best") {
-            outgroups <- zhutilsr::find_best_match(outgroup, tree@phylo$tip.label, silent = TRUE)
-            cat("\nOutgroup given as:", outgroup, "\nMatched", outgroups, "\n\n")
-        }
-        else if (match.method == "include") {
-            outgroups <- tree@phylo$tip.label[stringr::str_detect(tree@phylo$tip.label, outgroup)]
-            cat("\nOutgroup given as:", outgroup, "\nMatched", outgroups, "\n\n")
-        }
-        else {
+        if (identical(match.method, "best")) {
+            outgroups <- zhutilsr::find_best_match(outgroup, phy$tip.label, silent = TRUE)
+        } else if (identical(match.method, "include")) {
+            outgroups <- phy$tip.label[stringr::str_detect(phy$tip.label, outgroup)]
+        } else {
             cli::cli_abort("{.var match.method} must be either 'best' or 'include', not '{match.method}'")
         }
+
         if (length(outgroups) == 0) {
             cli::cli_abort("Outgroup not found. Given as {outgroup}.")
-        }
-        else {
+        } else {
             cli::cli_alert_success("Outgroup given as: {outgroup}, method: {match.method}, matched: \n\n {paste(outgroups, collapse = '\n\n')}\n\n")
         }
     }
-    
-    # 4. Root the tree
-    # edgelabel = TRUE bypasses the known ape::root.phylo polytomy bug. 
-    # tidytree intercepts this and handles the data mapping automatically.
-    tree.rt <- ape::root(tree, outgroups, resolve.root = TRUE, edgelabel = TRUE)
-    tree.rt@phylo$tip.label <- tree@phylo$tip.label # previous ape::root will turn tree.rt tip label into sequencial numbers, but the order doesn't change, therefore simply glueing the original label 
-    
-    return(tree.rt)
+
+    # 4. Track original node IDs via node.label so @data stays aligned after ape::root.phylo
+    orig_node_labels <- phy$node.label
+    phy$node.label <- as.character((ntip + 1):(ntip + nnode))
+
+    phy.rt <- ape::root(phy, outgroup = outgroups, resolve.root = TRUE, edgelabel = edgelabel)
+
+    # Remap @data$node from old internal node IDs to the new post-root internal node IDs
+    if (!is.null(tree@data) && "node" %in% colnames(tree@data)) {
+        new_internal_ids <- (ntip + 1):(ntip + ape::Nnode(phy.rt))
+        old_internal_ids <- suppressWarnings(as.integer(phy.rt$node.label))
+
+        node_map <- stats::setNames(new_internal_ids, old_internal_ids)
+        # Keep tip rows unchanged (1:ntip)
+        tip_map <- stats::setNames(1:ntip, 1:ntip)
+        full_map <- c(tip_map, node_map)
+
+        tree@data$node <- unname(full_map[as.character(tree@data$node)])
+        tree@data <- tree@data[!is.na(tree@data$node), , drop = FALSE]
+    }
+
+    # Restore original node labels (if any existed) in the new node order
+    if (!is.null(orig_node_labels)) {
+        old_idx <- suppressWarnings(as.integer(phy.rt$node.label)) - ntip
+        phy.rt$node.label <- ifelse(is.na(old_idx), "", orig_node_labels[old_idx])
+    } else {
+        phy.rt$node.label <- NULL
+    }
+
+    # Ensure no NA edge lengths at the new root split
+    if (!is.null(phy.rt$edge.length)) {
+        phy.rt$edge.length[is.na(phy.rt$edge.length)] <- 0
+    }
+
+    tree@phylo <- phy.rt
+    return(tree)
 }
 
 #' Prepare and Format Tree for Plotting
@@ -251,7 +268,12 @@ tree_reroot <- function (tree, outgroup, outgroups = NULL, match.method = NULL)
 #' @export
 #' @family tree
 .tree_prep_labels <- function(tree, format.taxa = TRUE) {
-    tree.sc <- treeio::rescale_tree(tree, "length_mean")
+    if (!is.null(tree@data) && "length_mean" %in% colnames(tree@data)) {
+        tree.sc <- treeio::rescale_tree(tree, "length_mean")
+    } else {
+        tree.sc <- tree
+    }
+
     if (format.taxa) {
         tree.sc@phylo$tip.label <- zhutilsr::format_organism_name(tree.sc@phylo$tip.label, "plot") %>% 
             gsub(" ", "~", .)

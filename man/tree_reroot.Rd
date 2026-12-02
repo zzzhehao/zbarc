@@ -4,7 +4,13 @@
 \alias{tree_reroot}
 \title{Reroot Consensus Tree Produced by MrBayes}
 \usage{
-tree_reroot(tree, outgroup, outgroups = NULL, match.method = NULL)
+tree_reroot(
+  tree,
+  outgroup,
+  outgroups = NULL,
+  match.method = NULL,
+  edgelabel = TRUE
+)
 }
 \arguments{
 \item{tree}{A \code{tidytree} \code{treedata} object.}
@@ -15,6 +21,8 @@ tree_reroot(tree, outgroup, outgroups = NULL, match.method = NULL)
 
 \item{match.method}{Character or \code{NULL}. Matching strategy when \code{outgroups} is \code{NULL}:
 \code{"best"} uses \code{zhutilsr::find_best_match()}, while \code{"include"} matches substrings via regex.}
+
+\item{edgelabel}{Logical. Passed to \code{\link[ape:root]{ape::root()}}. See Czech et al. 2017.}
 }
 \value{
 A rerooted \code{tidytree} \code{treedata} object.
@@ -23,7 +31,7 @@ A rerooted \code{tidytree} \code{treedata} object.
 Reroot Consensus Tree Produced by MrBayes
 }
 \details{
-Proper rerooting is currently only guaranteed for consensus trees produced by MrBayes due to
+Proper rerooting requires matching the setting of \code{edgelabel} with programs used for producing the tree file due to
 inconsistent conventions for branch support values across phylogenetic tools (see Czech et al., 2017).
 }
 \references{
